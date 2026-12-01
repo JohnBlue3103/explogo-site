@@ -803,6 +803,21 @@
   </div>
 </div>
 
+<!-- Modal ressources et conquête d'un joueur -->
+<div id="ressourcesModal" class="modal-overlay hidden" onclick="closeRessourcesModal(event)">
+  <div class="modal-card modal-large">
+    <h3 id="resTitle">Ressources</h3>
+    <p id="resUserLabel" class="modal-sub"></p>
+    <div id="resBody"></div>
+    <p id="resError" class="error hidden"></p>
+    <p id="resOk" class="res-ok hidden"></p>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeRessourcesModal()">Fermer</button>
+      <button class="btn-primary" id="resSaveBtn" onclick="saveRessources()" disabled>Verser</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal CSV → GeoJSON -->
 <div id="csvModal" class="modal-overlay hidden" onclick="closeCsvModal(event)">
   <div class="modal-card csv-modal-card">

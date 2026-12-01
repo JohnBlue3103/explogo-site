@@ -471,6 +471,7 @@ function renderUsers(users, page, totalPages) {
           <span class="admin-pseudo">${esc(u.pseudo)}</span>
           <span class="badge ${r.cls}">${r.label}</span>
           <span class="admin-auth-badge">${authIcon}</span>
+          <button class="btn-icon res-btn" title="Voir et donner des ressources" onclick="openRessources('${u.id}')">🎁 Ressources</button>
         </div>
         <div class="admin-user-email">${esc(u.email)}</div>
         ${formatDateInscription(u.dateInscription) ? `<div class="admin-user-date">Inscrit le ${formatDateInscription(u.dateInscription)}</div>` : ""}
@@ -498,6 +499,146 @@ function renderUsers(users, page, totalPages) {
     </div>` : `<div class="admin-pagination-info">${adminTotal} utilisateurs</div>`;
 
   list.innerHTML = rows + pagination;
+}
+
+/* ── Ressources et conquête d'un joueur ───────────────────── */
+
+const RES_CHAMPS = [
+  ["ecus", "Écus"], ["bois", "Bois"], ["pierre", "Pierre"], ["fer", "Fer"],
+  ["pain", "Pain"], ["viande", "Viande"], ["fromage", "Fromage"],
+  ["chevaux", "Chevaux"], ["recrues", "Ouvriers"], ["poisson", "Poisson"],
+];
+
+let _resUserId = null;
+
+function libelleUnite(code) {
+  const t = String(code || "").toLowerCase().replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function resumeUnites(obj) {
+  const e = Object.entries(obj || {});
+  if (!e.length) return '<span class="res-vide">aucune</span>';
+  return e.map(([k, v]) => `${esc(libelleUnite(k))} ×${v}`).join(", ");
+}
+
+function openRessources(userId) {
+  const u = _userCache[userId];
+  if (!u) return;
+  _resUserId = userId;
+  document.getElementById("resTitle").textContent = "Ressources de " + u.pseudo;
+  document.getElementById("resUserLabel").textContent = u.email;
+  document.getElementById("resError").classList.add("hidden");
+  document.getElementById("resOk").classList.add("hidden");
+  document.getElementById("resBody").innerHTML = '<div class="loading">Chargement…</div>';
+  document.getElementById("resSaveBtn").disabled = true;
+  document.getElementById("ressourcesModal").classList.remove("hidden");
+  chargerRessources();
+}
+
+function closeRessourcesModal(e) {
+  if (e && e.target !== document.getElementById("ressourcesModal")) return;
+  document.getElementById("ressourcesModal").classList.add("hidden");
+  _resUserId = null;
+}
+
+async function chargerRessources() {
+  const userId = _resUserId;
+  const body = document.getElementById("resBody");
+  try {
+    const res = await apiFetch(`/api/conquete/admin/utilisateurs/${userId}/conquete`);
+    if (userId !== _resUserId) return;
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      body.innerHTML = `<p class="error">${esc(d.message || "Erreur serveur")}</p>`;
+      return;
+    }
+    const d = await res.json();
+    const r = d.ressources || {};
+    const champs = RES_CHAMPS.map(([k, label]) => `
+      <div class="form-group">
+        <label for="res_${k}">${label}</label>
+        <input id="res_${k}" type="number" min="0" max="1000000" step="1" placeholder="+ 0">
+        <span class="res-actuel">actuellement ${Number(r[k] || 0).toLocaleString("fr-FR")}</span>
+      </div>`).join("");
+
+    const lieux = d.lieux || [];
+    const lignes = lieux.map(l => {
+      const vide = !Object.keys(l.garnison || {}).length;
+      return `<tr class="${vide ? "res-alerte" : ""}">
+        <td>${esc(l.nom || "(sans nom)")}</td>
+        <td>${esc(l.type)}</td>
+        <td>${Number(l.coffre || 0).toLocaleString("fr-FR")}</td>
+        <td>${resumeUnites(l.garnison)}</td>
+      </tr>`;
+    }).join("");
+
+    body.innerHTML = `
+      <div class="res-grid">${champs}</div>
+      <h4 class="res-titre">Troupes en réserve</h4>
+      <p class="res-ligne">${resumeUnites(d.reserve)}</p>
+      <h4 class="res-titre">Lieux contrôlés (${lieux.length})</h4>
+      ${lieux.length ? `<div class="res-table-wrap"><table class="res-table">
+        <thead><tr><th>Lieu</th><th>Type</th><th>Coffre</th><th>Garnison</th></tr></thead>
+        <tbody>${lignes}</tbody></table></div>
+        <p class="res-hint">Une ligne en orange = lieu contrôlé sans aucune troupe en garnison.</p>`
+        : '<p class="res-ligne"><span class="res-vide">aucun lieu</span></p>'}`;
+    document.getElementById("resSaveBtn").disabled = false;
+  } catch {
+    if (userId === _resUserId) body.innerHTML = '<p class="error">Serveur indisponible</p>';
+  }
+}
+
+async function saveRessources() {
+  const errEl = document.getElementById("resError");
+  const okEl = document.getElementById("resOk");
+  errEl.classList.add("hidden");
+  okEl.classList.add("hidden");
+
+  const payload = {};
+  const recap = [];
+  for (const [k, label] of RES_CHAMPS) {
+    const v = document.getElementById("res_" + k)?.value;
+    if (v === undefined || v === "") continue;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0 || n > 1000000) {
+      errEl.textContent = `« ${label} » : un entier entre 0 et 1 000 000.`;
+      errEl.classList.remove("hidden");
+      return;
+    }
+    if (n > 0) { payload[k] = n; recap.push(`${n.toLocaleString("fr-FR")} ${label.toLowerCase()}`); }
+  }
+  if (!recap.length) {
+    errEl.textContent = "Rien à verser : saisis au moins une quantité.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+  const u = _userCache[_resUserId];
+  if (!confirm(`Verser à ${u.pseudo} : ${recap.join(", ")} ?\nCes quantités s'ajoutent à son stock actuel.`)) return;
+
+  const btn = document.getElementById("resSaveBtn");
+  btn.disabled = true; btn.textContent = "Envoi…";
+  try {
+    const res = await apiFetch(`/api/conquete/admin/utilisateurs/${_resUserId}/ressources`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      errEl.textContent = d.message || "Erreur serveur";
+      errEl.classList.remove("hidden");
+      return;
+    }
+    okEl.textContent = "Versé : " + recap.join(", ") + ".";
+    okEl.classList.remove("hidden");
+    await chargerRessources();
+  } catch {
+    errEl.textContent = "Serveur indisponible";
+    errEl.classList.remove("hidden");
+  } finally {
+    btn.textContent = "Verser";
+    btn.disabled = false;
+  }
 }
 
 function changePage(p) {

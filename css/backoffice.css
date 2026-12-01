@@ -679,6 +679,23 @@ textarea { resize: vertical; }
 
 .modal-sub { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem; }
 
+/* Fenêtre ressources / conquête d'un joueur */
+.modal-card.modal-large { max-width: 680px; max-height: 90vh; overflow-y: auto; }
+.res-btn { margin-left: 0.5rem; }
+.res-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem 1rem; margin-top: 0.5rem; }
+.res-grid .form-group { margin: 0; }
+.res-actuel { display: block; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.15rem; }
+.res-titre { font-size: 0.95rem; font-weight: 700; margin: 1.1rem 0 0.35rem; }
+.res-ligne { font-size: 0.85rem; margin: 0; }
+.res-vide { color: var(--text-muted); font-style: italic; }
+.res-table-wrap { overflow-x: auto; }
+.res-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.res-table th, .res-table td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid rgba(128,128,128,0.25); }
+.res-table tr.res-alerte td { background: rgba(255, 140, 0, 0.14); }
+.res-hint { font-size: 0.75rem; color: var(--text-muted); margin: 0.35rem 0 0; }
+.res-ok { color: #1a7f37; font-size: 0.85rem; margin: 0.75rem 0 0; }
+@media (max-width: 520px) { .res-grid { grid-template-columns: 1fr; } }
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
